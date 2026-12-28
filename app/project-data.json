@@ -1,0 +1,44 @@
+{
+  "projects": [
+    {
+      "name": "Docs Site Refresh",
+      "owner": "Mona Lisa",
+      "status": "on-track",
+      "recentActivity": "Merged the new navigation sidebar and updated 12 getting-started pages.",
+      "priority": "high",
+      "summary": "Rebuild the contributor docs with clearer onboarding paths and search."
+    },
+    {
+      "name": "CI Pipeline Migration",
+      "owner": "Hubot",
+      "status": "at-risk",
+      "recentActivity": "Two flaky integration tests are blocking the switch to the new runners.",
+      "priority": "high",
+      "summary": "Move all builds to reusable GitHub Actions workflows to cut build time in half."
+    },
+    {
+      "name": "Mobile Notifications",
+      "owner": "Octocat",
+      "status": "blocked",
+      "recentActivity": "Waiting on push-certificate approval from the platform security team.",
+      "priority": "medium",
+      "summary": "Let users opt in to push notifications for review requests and mentions."
+    },
+    {
+      "name": "Accessibility Audit",
+      "owner": "Ada Lovelace",
+      "status": "completed",
+      "recentActivity": "Closed the final contrast and keyboard-focus issues; audit report published.",
+      "priority": "medium",
+      "summary": "Review every core screen against WCAG 2.2 AA and fix the findings."
+    },
+    {
+      "name": "Dependency Cleanup",
+      "owner": "Grace Hopper",
+      "status": "on-track",
+      "recentActivity": "Removed 8 unused packages and enabled Dependabot grouped updates.",
+      "priority": "low",
+      "summary": "Trim unused dependencies and keep the rest patched automatically."
+    }
+  ]
+}

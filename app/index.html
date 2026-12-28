@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Project Pulse: a dashboard of active projects, owners, status, recent activity and priority.">
+  <title>Project Pulse</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="dashboard">
+    <header class="dashboard-header">
+      <h1>Project Pulse</h1>
+      <p class="dashboard-subtitle">Active projects at a glance: who owns them, where they stand, what happened recently and how urgent they are.</p>
+    </header>
+
+    <p id="dashboard-message" class="dashboard-message" aria-live="polite">Loading projects…</p>
+
+    <ul id="project-grid" class="project-grid" aria-label="Projects" hidden></ul>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var DATA_URL = 'project-data.json';
+
+      var STATUS_LABELS = {
+        'on-track': 'On track',
+        'at-risk': 'At risk',
+        'blocked': 'Blocked',
+        'completed': 'Completed'
+      };
+
+      var PRIORITY_LABELS = {
+        'high': 'High',
+        'medium': 'Medium',
+        'low': 'Low'
+      };
+
+      var messageElement = document.getElementById('dashboard-message');
+      var gridElement = document.getElementById('project-grid');
+
+      // Returns the trimmed string value, or the fallback when the value is missing or blank.
+      function textOrFallback(value, fallback) {
+        if (value === null || value === undefined) {
+          return fallback;
+        }
+        var text = String(value).trim();
+        return text === '' ? fallback : text;
+      }
+
+      // "At Risk" -> "at-risk". Anything outside the allowed list maps to "unknown".
+      function normalizeValue(value, allowedLabels) {
+        var key = String(value).trim().toLowerCase().replace(/\s+/g, '-');
+        return Object.prototype.hasOwnProperty.call(allowedLabels, key) ? key : 'unknown';
+      }
+
+      function showMessage(text, isError) {
+        messageElement.textContent = text;
+        if (isError) {
+          messageElement.classList.add('dashboard-message--error');
+          messageElement.setAttribute('role', 'alert');
+        } else {
+          messageElement.classList.remove('dashboard-message--error');
+          messageElement.removeAttribute('role');
+        }
+      }
+
+      // Clearing the text lets CSS :empty collapse the box while the aria-live
+      // region stays in the accessibility tree (no `hidden` / display:none).
+      function clearMessage() {
+        messageElement.textContent = '';
+        messageElement.classList.remove('dashboard-message--error');
+        messageElement.removeAttribute('role');
+      }
+
+      function createLabelledParagraph(className, labelText, valueNode) {
+        var paragraph = document.createElement('p');
+        if (className) {
+          paragraph.className = className;
+        }
+        var label = document.createElement('span');
+        label.className = 'project-card__label';
+        label.textContent = labelText;
+        paragraph.appendChild(label);
+        paragraph.appendChild(valueNode);
+        return paragraph;
+      }
+
+      function createProjectCard(project) {
+        var name = textOrFallback(project.name, 'Untitled project');
+        var owner = textOrFallback(project.owner, 'Unknown');
+        var recentActivity = textOrFallback(project.recentActivity, 'No recent activity');
+        var rawStatus = textOrFallback(project.status, 'Unknown');
+        var rawPriority = textOrFallback(project.priority, 'Unknown');
+
+        var statusKey = normalizeValue(rawStatus, STATUS_LABELS);
+        var priorityKey = normalizeValue(rawPriority, PRIORITY_LABELS);
+        var statusText = statusKey === 'unknown' ? rawStatus : STATUS_LABELS[statusKey];
+        var priorityText = priorityKey === 'unknown' ? rawPriority : PRIORITY_LABELS[priorityKey];
+
+        var card = document.createElement('li');
+        card.className = 'project-card project-card--priority-' + priorityKey;
+
+        var heading = document.createElement('h2');
+        heading.className = 'project-card__name';
+        heading.textContent = name;
+        card.appendChild(heading);
+
+        card.appendChild(createLabelledParagraph(
+          'project-card__owner', 'Owner', document.createTextNode(owner)));
+
+        var statusBadge = document.createElement('span');
+        statusBadge.className = 'status-badge status-badge--' + statusKey;
+        statusBadge.textContent = statusText;
+        var priorityMarker = document.createElement('span');
+        priorityMarker.className = 'priority priority--' + priorityKey;
+        priorityMarker.textContent = priorityText;
+
+        var meta = document.createElement('div');
+        meta.className = 'project-card__meta';
+        meta.appendChild(createLabelledParagraph('project-card__meta-item', 'Status', statusBadge));
+        meta.appendChild(createLabelledParagraph('project-card__meta-item', 'Priority', priorityMarker));
+        card.appendChild(meta);
+
+        var summary = textOrFallback(project.summary, '');
+        if (summary !== '') {
+          var summaryParagraph = document.createElement('p');
+          summaryParagraph.className = 'project-card__summary';
+          summaryParagraph.textContent = summary;
+          card.appendChild(summaryParagraph);
+        }
+
+        // Recent activity goes last; the stylesheet draws a divider above it.
+        card.appendChild(createLabelledParagraph(
+          'project-card__activity', 'Recent activity', document.createTextNode(recentActivity)));
+
+        return card;
+      }
+
+      function isProjectObject(entry) {
+        return entry !== null && typeof entry === 'object' && !Array.isArray(entry);
+      }
+
+      function renderProjects(projects) {
+        while (gridElement.firstChild) {
+          gridElement.removeChild(gridElement.firstChild);
+        }
+
+        var validProjects = projects.filter(isProjectObject);
+        if (validProjects.length === 0) {
+          gridElement.hidden = true;
+          showMessage('No projects to show yet.', false);
+          return;
+        }
+
+        validProjects.forEach(function (project) {
+          gridElement.appendChild(createProjectCard(project));
+        });
+        gridElement.hidden = false;
+        clearMessage();
+      }
+
+      function showLoadError(error) {
+        console.error('Project Pulse could not load ' + DATA_URL + ':', error);
+        gridElement.hidden = true;
+        showMessage(
+          'Could not load project data. Make sure project-data.json exists and that this page is served over HTTP ' +
+          '(for example with the "Run Project Pulse Dashboard" launch configuration), not opened directly from disk.',
+          true
+        );
+      }
+
+      function loadProjects() {
+        fetch('project-data.json')
+          .then(function (response) {
+            if (!response.ok) {
+              throw new Error('HTTP ' + response.status + ' ' + response.statusText + ' for ' + DATA_URL);
+            }
+            return response.json();
+          })
+          .then(function (data) {
+            if (!isProjectObject(data) || !Array.isArray(data.projects)) {
+              throw new Error('Expected a top-level "projects" array in ' + DATA_URL);
+            }
+            renderProjects(data.projects);
+          })
+          .catch(showLoadError);
+      }
+
+      loadProjects();
+    })();
+  </script>
+</body>
+</html>
